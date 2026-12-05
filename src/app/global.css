@@ -1,0 +1,327 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/catppuccin.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* Bundled Stellite fonts with balanced hhea and OS/2 metrics */
+@font-face {
+  font-family: 'Ioskeley Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/IoskeleyMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Ioskeley Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/IoskeleyMono-SemiBold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Nunito-Regular.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Nunito-SemiBold.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/BricolageGrotesque-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/BricolageGrotesque-ExtraBold.woff2') format('woff2');
+}
+
+@theme {
+  --font-sans: 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Nunito', system-ui, sans-serif;
+  --font-mono: 'Ioskeley Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Catppuccin Latte (Light) mapped to Fumadocs tokens */
+  --color-fd-background: #eff1f5;
+  --color-fd-foreground: #4c4f69;
+  --color-fd-muted: #e6e9ef;
+  --color-fd-muted-foreground: #6c6f85;
+  --color-fd-popover: #dce0e8;
+  --color-fd-popover-foreground: #4c4f69;
+  --color-fd-card: #e6e9ef;
+  --color-fd-card-foreground: #4c4f69;
+  --color-fd-border: #bcc0cc;
+  --color-fd-primary: #8839ef;
+  --color-fd-primary-foreground: #eff1f5;
+  --color-fd-secondary: #e6e9ef;
+  --color-fd-secondary-foreground: #5c5f77;
+  --color-fd-accent: #ccd0da;
+  --color-fd-accent-foreground: #4c4f69;
+  --color-fd-ring: #8839ef;
+}
+
+/* Stellite Catppuccin bridge aliases: Latte (light) */
+:root {
+  --ctp-base: #eff1f5;
+  --ctp-mantle: #e6e9ef;
+  --ctp-crust: #dce0e8;
+  --ctp-surface0: #ccd0da;
+  --ctp-surface1: #bcc0cc;
+  --ctp-surface2: #acb0be;
+  --ctp-overlay0: #9ca0b0;
+  --ctp-overlay1: #8c8fa1;
+  --ctp-overlay2: #7c7f93;
+  --ctp-text: #4c4f69;
+  --ctp-subtext1: #5c5f77;
+  --ctp-subtext0: #6c6f85;
+  --ctp-rosewater: #dc8a78;
+  --ctp-flamingo: #dd7878;
+  --ctp-pink: #ea76cb;
+  --ctp-mauve: #8839ef;
+  --ctp-red: #d20f39;
+  --ctp-maroon: #e64553;
+  --ctp-peach: #fe640b;
+  --ctp-yellow: #df8e1d;
+  --ctp-green: #40a02b;
+  --ctp-teal: #179299;
+  --ctp-sky: #04a5e5;
+  --ctp-sapphire: #209fb5;
+  --ctp-blue: #1e66f5;
+  --ctp-lavender: #7287fd;
+  --ctp-accent: var(--ctp-mauve);
+
+  --bp-bevel-top: rgba(255, 255, 255, 0.72);
+  --bp-line: color-mix(in srgb, var(--ctp-overlay0) 42%, var(--ctp-surface1));
+  --bp-line-soft: color-mix(in srgb, var(--ctp-surface1) 62%, var(--ctp-mantle));
+  --bp-elev-2: 0 4px 16px rgba(76, 79, 105, 0.12), 0 1px 3px rgba(76, 79, 105, 0.08);
+}
+
+/* Stellite Catppuccin bridge aliases: Mocha (dark default) */
+.dark {
+  --ctp-base: #1e1e2e;
+  --ctp-mantle: #181825;
+  --ctp-crust: #11111b;
+  --ctp-surface0: #313244;
+  --ctp-surface1: #45475a;
+  --ctp-surface2: #585b70;
+  --ctp-overlay0: #6c7086;
+  --ctp-overlay1: #7f849c;
+  --ctp-overlay2: #9399b2;
+  --ctp-text: #cdd6f4;
+  --ctp-subtext1: #bac2de;
+  --ctp-subtext0: #a6adc8;
+  --ctp-rosewater: #f5e0dc;
+  --ctp-flamingo: #f2cdcd;
+  --ctp-pink: #f5c2e7;
+  --ctp-mauve: #cba6f7;
+  --ctp-red: #f38ba8;
+  --ctp-maroon: #eba0ac;
+  --ctp-peach: #fab387;
+  --ctp-yellow: #f9e2af;
+  --ctp-green: #a6e3a1;
+  --ctp-teal: #94e2d5;
+  --ctp-sky: #89dceb;
+  --ctp-sapphire: #74c7ec;
+  --ctp-blue: #89b4fa;
+  --ctp-lavender: #b4befe;
+  --ctp-accent: var(--ctp-mauve);
+
+  --bp-bevel-top: rgba(255, 255, 255, 0.065);
+  --bp-line: color-mix(in srgb, var(--ctp-overlay0) 42%, var(--ctp-surface1));
+  --bp-line-soft: color-mix(in srgb, var(--ctp-surface1) 62%, var(--ctp-mantle));
+  --bp-elev-2: 0 4px 14px rgba(0, 0, 0, 0.34), 0 12px 32px rgba(0, 0, 0, 0.24);
+
+  /* Catppuccin Mocha mapped to Fumadocs tokens */
+  --color-fd-background: #1e1e2e;
+  --color-fd-foreground: #cdd6f4;
+  --color-fd-muted: #181825;
+  --color-fd-muted-foreground: #a6adc8;
+  --color-fd-popover: #11111b;
+  --color-fd-popover-foreground: #cdd6f4;
+  --color-fd-card: #181825;
+  --color-fd-card-foreground: #cdd6f4;
+  --color-fd-border: #313244;
+  --color-fd-primary: #cba6f7;
+  --color-fd-primary-foreground: #11111b;
+  --color-fd-secondary: #181825;
+  --color-fd-secondary-foreground: #bac2de;
+  --color-fd-accent: #313244;
+  --color-fd-accent-foreground: #cdd6f4;
+  --color-fd-ring: #cba6f7;
+}
+
+#nd-sidebar {
+  --color-fd-secondary: #ccd0da;
+  --color-fd-muted: color-mix(in srgb, #ccd0da 50%, transparent);
+}
+
+.dark #nd-sidebar {
+  --color-fd-secondary: #313244;
+  --color-fd-muted: #313244;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--ctp-accent) 28%, transparent);
+}
+
+/* Display typography voice matching Stellite */
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.prose {
+  --tw-prose-body: var(--color-fd-foreground);
+  --tw-prose-headings: var(--color-fd-foreground);
+  --tw-prose-links: var(--ctp-accent);
+  --tw-prose-code: var(--color-fd-foreground);
+}
+
+/* Surface craft primitives for interactive embeds */
+
+.bp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ctp-accent) 13%, var(--ctp-surface0));
+  border: 1px solid color-mix(in srgb, var(--ctp-accent) 34%, transparent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ctp-accent);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.bp-chip-ok {
+  background: color-mix(in srgb, var(--ctp-green) 13%, var(--ctp-surface0));
+  border-color: color-mix(in srgb, var(--ctp-green) 34%, transparent);
+  color: var(--ctp-green);
+}
+
+.bp-chip-neutral {
+  background: color-mix(in srgb, var(--ctp-surface0) 80%, transparent);
+  border-color: var(--bp-line);
+  color: var(--ctp-subtext1);
+}
+
+.bp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, #ffffff 14%, var(--ctp-accent)), var(--ctp-accent));
+  border: 1px solid color-mix(in srgb, #000000 18%, var(--ctp-accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 2px 0 color-mix(in srgb, #000000 36%, var(--ctp-accent)),
+    0 4px 14px color-mix(in srgb, var(--ctp-accent) 26%, transparent);
+  color: var(--ctp-base);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    filter 0.14s ease,
+    transform 0.1s ease,
+    box-shadow 0.14s ease;
+}
+
+.bp-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.bp-btn-primary:active {
+  transform: translateY(1px);
+}
+
+.bp-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ctp-surface1) 52%, var(--ctp-surface0)), var(--ctp-surface0));
+  border: 1px solid var(--bp-line);
+  box-shadow:
+    inset 0 1px 0 var(--bp-bevel-top),
+    0 1px 2px rgba(0, 0, 0, 0.16);
+  color: var(--ctp-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    border-color 0.14s ease,
+    transform 0.1s ease;
+}
+
+.bp-btn-secondary:hover {
+  border-color: color-mix(in srgb, var(--ctp-accent) 48%, var(--bp-line));
+}
+
+.bp-btn-secondary:active {
+  transform: translateY(1px);
+}
+
+.bp-spin {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--ctp-overlay0);
+  border-top-color: var(--ctp-accent);
+  border-radius: 50%;
+  animation: bp-spin 0.8s linear infinite;
+}
+
+@keyframes bp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-spin {
+    animation: none;
+  }
+}

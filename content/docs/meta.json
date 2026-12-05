@@ -1,0 +1,10 @@
+{
+  "title": "V8-wasm",
+  "pages": [
+    "index",
+    "architecture",
+    "api",
+    "playground",
+    "benchmarks"
+  ]
+}

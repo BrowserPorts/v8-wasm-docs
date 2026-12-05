@@ -1,0 +1,22 @@
+{
+  "title": "API Reference",
+  "icon": "Code2",
+  "defaultOpen": false,
+  "pages": [
+    "index",
+    "core",
+    "---V8 C++ Mirror---",
+    "v8-primitives",
+    "v8-objects",
+    "v8-scripts-wasm",
+    "v8-isolates-platform",
+    "v8-templates",
+    "v8-inspector-profiler",
+    "v8-enums",
+    "---Compatibility Subpaths---",
+    "shadowrealm-polyfill",
+    "ses",
+    "jsc",
+    "realm-sandbox"
+  ]
+}

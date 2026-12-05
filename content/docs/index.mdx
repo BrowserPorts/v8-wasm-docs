@@ -1,0 +1,77 @@
+---
+title: Overview
+description: Full-JIT V8 compiled to WebAssembly with a typed TypeScript host API
+icon: BookOpen
+---
+
+V8-wasm compiles upstream Chromium V8 directly to WebAssembly with its full multi-tier execution pipeline intact: Ignition bytecode interpreter, Sparkplug baseline compiler, Maglev mid-tier optimizing compiler, TurboFan/Turboshaft optimizing compiler, Irregexp JIT, and nested WebAssembly Liftoff/TurboFan compilation with deoptimization.
+
+Instead of interpreting JavaScript through a slow tree-walker or restricting V8 to `--jitless`, V8-wasm lowers generated V8 machine code straight into executable WebAssembly modules installed into the host engine at runtime.
+
+<Cards>
+  <Card
+    title="Architecture"
+    description="Narrow 7-parameter ABI, Sparkplug, Maglev, TurboFan structured CFG, and host stack charging"
+    href="/docs/architecture"
+  />
+  <Card
+    title="@browser-ports/v8-wasm API"
+    description="Full V8 C++ mirror, GuestRealm membrane, ShadowRealm, SES Compartment, and JSC C-API"
+    href="/docs/api"
+  />
+  <Card
+    title="Live Playground"
+    description="Run JS against V8-wasm, inspect generated Wasm, and compare against the host engine"
+    href="/docs/playground"
+  />
+  <Card
+    title="Benchmarks"
+    description="Octane 2.0 results (12,493 in Helium), JIT verification baseline, and implemented optimizations"
+    href="/docs/benchmarks"
+  />
+</Cards>
+
+## Execution Stack
+
+Every tier runs inside the browser sandbox without native code injection or browser flags:
+
+| Tier | Role | Codegen Target |
+| --- | --- | --- |
+| Ignition | Register-based bytecode interpreter | Embedded Wasm bytecode handlers with narrow 7-param ABI |
+| Sparkplug | Non-optimizing baseline JIT | Batched multi-function Wasm slabs (`BaselineBatchCompiler`) |
+| Maglev | Fast SSA optimizing compiler | Wasm codegen covering 110/110 IR methods across 48 node classes |
+| TurboFan / Turboshaft | Peak-throughput optimizing JIT | Stackifier structured CFG with Chrome 154 `metadata.code.branch_hint` |
+| Irregexp | Compiled regular expressions | Native Wasm `loop`/`br_if` scans with hoisted bitmaps |
+| Wasm-in-Wasm | Liftoff and TurboFan guest Wasm | Typed `(ref $sig)` dispatch, SIMD128, and `--wasm-deopt` resume |
+
+## Quick Start
+
+Install `@browser-ports/v8-wasm`, initialize the Emscripten V8-wasm module factory once, and spin up an isolated `GuestRealm` with its own V8 `Isolate`, `Context`, intrinsics, and bidirectional `Membrane`:
+
+```ts
+import { initV8, createGuestRealm } from '@browser-ports/v8-wasm';
+import createV8Module from './v8_wasm_api.mjs';
+
+await initV8({ module: createV8Module });
+
+using realm = createGuestRealm();
+realm.defineGlobal('hostLog', (msg: string) => console.log('[guest]', msg));
+
+const result = realm.evalInRealm(`
+  function fib(n) {
+    return n <= 1 ? n : fib(n - 1) + fib(n - 2);
+  }
+  hostLog('tiering up');
+  fib(25);
+`);
+
+console.log(result); // 75025
+```
+
+<Callout title="Explicit Resource Management">
+`ManagedIsolate`, `GuestRealm`, `Compartment`, `ShadowRealm`, `RealmSandbox`, `HandleScope`, `IsolateScope`, `ContextScope`, `TryCatch`, `Global`, and `InspectorBridge` all implement `[Symbol.dispose]()` in addition to explicit `.dispose()` methods.
+</Callout>
+
+## Verification Baseline
+
+The full multi-tier `wasm/d8.cjs` build is verified with `DCHECK_ALWAYS_ON=1` against **2,320 / 2,320** applicable official V8 JIT tests (100% pass rate across `mjsunit/baseline`, `mjsunit/regexp`, `mjsunit/wasm/deopt`, `mjsunit/maglev`, `mjsunit/turbolev`, and `mjsunit/compiler`), plus `--jitless` fallback parity.
