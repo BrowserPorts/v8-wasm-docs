@@ -13,15 +13,12 @@ JavaScript Source
   │
   ▼
 Ignition Bytecode (narrow 7-param Wasm handlers)
-  │  hot function
+  │  optional (--sparkplug) or direct tier-up (default)
   ▼
-Sparkplug Baseline JIT (batched multi-function Wasm slab, up to 64 fns/module)
-  │  feedback matures
-  ▼
-Maglev SSA JIT (48 node classes, 110/110 IR ops, memory.fill prologues)
+Maglev SSA JIT (whole-function structured Wasm CFG + memory.fill prologues)
   │  sustained hot loops / OSR
   ▼
-TurboFan / Turboshaft (Stackifier structured CFG + metadata.code.branch_hint)
+TurboFan / Turboshaft (O(V+E) Stackifier structured CFG + metadata.code.branch_hint)
   │
   ▼
 CodeDispatch::Install → Typed (ref $sig) Table → Host Chrome V8 Liftoff / Turboshaft
@@ -66,15 +63,15 @@ Early Wasm backends lowered arbitrary V8 CFGs into a flat top-level `loop { bloc
 - A single cold runtime call in any arm poisons `LateLoadElimination` for the entire function.
 - Every state transition executes a `WasmStackCheck(kLoop)` and flattens `loop_depth` to `1` during register allocation.
 
-V8-wasm reconstructs structured Wasm control flow (`block`/`loop`/`if`/`br`) via a Stackifier pass in TurboFan (capped cleanly at 512 blocks, with binary-search fallback on `AssembleArchTableSwitch` at 512+ cases to stay below host V8's `kV8MaxWasmFunctionControlDepth = 1000`), native Wasm loops in Irregexp (`SkipUntilBitInTable`, backreference checks), and structured branches in Liftoff write barriers.
+V8-wasm reconstructs structured Wasm control flow (`block`/`loop`/`if`/`br`) via an O(V+E) Stackifier pass (`TryAnalyzeBlockGraph` + O(1) `StructuredBranchDepth`, capped cleanly below host V8's `kV8MaxWasmFunctionControlDepth = 1000`) in **both TurboFan and Maglev** (covering 70.5% of Octane 2.0 Maglev compiles including OSR loops and `CallSelf` recursion, with zero `br_table` loops and scoped forward/loop local labels), native Wasm loops in Irregexp (`SkipUntilBitInTable`, backreference checks), and structured branches in Liftoff write barriers.
 
 Every Smi check, map check, overflow guard, write barrier, and eager deopt branch emits a Chrome 154 `metadata.code.branch_hint` custom section entry, mapping directly onto host Turboshaft `BranchHint::kTrue` and `BranchHint::kFalse`.
 
 ## Sparkplug and Maglev Codegen
 
-- **Sparkplug (`src/baseline/wasm/`)**: Emits linear single-pass Wasm bytecode with fused `PrologueFillFrame` (one `SubImm` plus unrolled constant-offset stores up to 16 registers, or a native Wasm `loop` above 16), GC-safe `new.target`/context handoff, and `BaselineBatchCompiler` slab batching.
-- **Maglev (`src/maglev/wasm/`)**: Implements all 110 IR codegen methods across 48 node classes, tracks condition flags in a dedicated `kMaglevFlagsLocal`, fuses `Prologue`/`OSRPrologue` with Wasm `memory.fill` for 4+ tagged slots, and emits `BranchIfUnlikely` on eager deopt and deferred jumps.
-- **Fused SP prologues**: Host Turboshaft lowers mutable imported globals (`__stack_pointer`) to 4-5 memory loads whose offset is not marked `.Immutable()`. Fusing `Prologue`/`EnterFrame` reduces `__stack_pointer` accesses from 16 down to 3, and `LeaveFrame` down to 1 `global.set` with 0 `global.get`.
+- **Sparkplug (`src/baseline/wasm/`)**: Disabled by default on `V8_TARGET_ARCH_WASM` via a weak flag implication so functions tier directly from Ignition to structured Maglev/TurboFan (explicit `--sparkplug` and `--always-sparkplug` still enable Sparkplug cleanly). Emits linear single-pass Wasm bytecode with fused `PrologueFillFrame`, GC-safe `new.target`/context handoff, and `BaselineBatchCompiler` slab batching.
+- **Maglev (`src/maglev/wasm/`)**: Implements all 110 IR codegen methods across 48 node classes, compiles eligible exception-handler-free functions (including OSR loops and `CallSelf` recursion) into whole-function structured Wasm CFG with shared out-of-line eager/lazy deopt stubs, tracks condition flags in `kMaglevFlagsLocal`, fuses `Prologue`/`OSRPrologue` with Wasm `memory.fill` for 4+ tagged slots, and emits `BranchIfUnlikely` on eager deopt and slow paths.
+- **Fused SP prologues/epilogues & `kHostStackLocal` reuse**: Host Turboshaft lowers mutable imported globals (`__stack_pointer`, `v8_wasm_host_stack_used`) to multiple memory loads per access. Fusing prologue and epilogue `__stack_pointer` adjustments into single `global.set` writes and reusing `kHostStackLocal` from `BeginRestartFrameCatch` cuts entry host-stack global reads from 3 down to 1 across both TurboFan and Maglev.
 
 ## Host Stack Charging
 
