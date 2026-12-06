@@ -24,17 +24,18 @@ TurboFan / Turboshaft (O(V+E) Stackifier structured CFG + metadata.code.branch_h
 CodeDispatch::Install → Typed (ref $sig) Table → Host Chrome V8 Liftoff / Turboshaft
 ```
 
-## Narrow 7-Parameter ABI and Call Shapes
+## Narrow ABIs: 14-Param Uniform, 7-Param Bytecode, 4-Param Write Barrier, and FP1 Builtins
 
-Host V8's Liftoff compiler reserves register slot 0 for `WasmTrustedInstanceData`, leaving **5 GP + 6 FP** parameter registers on x64 and **6 GP + 8 FP** on arm64. Passing V8's entire virtual register file as a 31-parameter uniform signature forces an unrolled memory-to-memory `PrepareTailCall` copy loop on every `return_call`.
+Host V8's Liftoff compiler reserves register slot 0 for `WasmTrustedInstanceData`, leaving **5 GP + 6 FP** parameter registers on x64 and **6 GP + 8 FP** on arm64. Passing V8's entire virtual register file as a wide uniform signature forces memory-to-memory `PrepareTailCall` copy loops on every `return_call` and bloats every call site in the embedded snapshot.
 
-V8-wasm's call-shape system (`call-shape-wasm.cc`) replaces the uniform 31-parameter signature with descriptor-driven narrow call shapes:
+V8-wasm partitions functions into tight, descriptor-checked WebAssembly signatures (`builtin-abi-wasm.h`, `macro-assembler-wasm.h`, `platform-embedded-file-writer-wasm.cc`):
 
-- **Ignition bytecode handlers** pass only the registers specified by their interpreter descriptor (7 core parameters including accumulator `w0`, bytecode array, offset, dispatch table, and frame state) instead of all 31 virtual registers.
-- **JavaScript calls** share one narrow JS linkage, with `kInterpreterAccumulatorRegister == w0 == kReturnRegister0`.
-- **Builtin and stub calls** pass up to **5 register arguments** (`w0`, `w1`, `w2`, `w3`, `w5`) directly via `CallInterfaceDescriptor`, matching host Liftoff's register budget without spilling 4-5 argument Torque/TFS builtins to linear memory.
-- **On-demand C-call interning** uses mutex-guarded `std::deque` storage in `TypeTable`/`ShapeTable` to support arbitrary C/Fast-API signatures and `f32`/`wasm64` value types.
-- **Survey isolation** ensures `PushUniformBuiltinArgs` emits zero constants for undeclared registers during `register_survey_`, preventing a single cold uniform call from pulling all 32 virtual registers into a hot function's local bank.
+- **14-parameter integer uniform ABI (`kBuiltinTypeIndex`)**: Drops all 7 `f64` parameters from the default builtin/JIT signature (`21 → 14 i32` parameters, `V8_WASM_UNIFORM_FP_PARAMETER_COUNT = 0`), cutting parameter traffic and shrinking the release `d8_web.wasm` binary by nearly 10% (`38.54 MB → 34.74 MB`).
+- **Dedicated FP1 builtin ABI (`kFp1BuiltinTypeIndex`, `14 i32 + 1 f64 → i32`)**: Used exclusively by the 9 builtins that accept a floating-point register parameter (`NewHeapNumber`, `Float64ToString`, `WasmFloat32ToNumber`, `WasmFloat64ToNumber`, `WasmFloat64ToString`, `CheckTurboshaftFloat{32,64}Type`, `DebugPrintFloat{32,64}`). `mksnapshot` automatically verifies every one of V8's 2,446 builtins against its `CallInterfaceDescriptor` at build time.
+- **4-parameter void write-barrier ABI (`kWriteBarrierTypeIndex`, `4 i32 → ()`)**: Passes only `(object, slot, root, fp)` with a void return and zero linear-memory register saves in Maglev (`CheckAndEmitDeferredWriteBarrier` uses a `TemporaryRegisterScope` scratch instead of `PushAll`/`PopAll`), sinking slot arithmetic into the cold path.
+- **7-parameter Ignition bytecode handlers (`kBytecodeHandlerTypeIndex`)**: Pass only the 7 interpreter registers instead of the full uniform register file.
+- **Embedded `CallEntryFast` / `TailCallEntryFast`**: `PlatformEmbeddedFileWriterWasm` imports `v8_wasm_generated_code_table` (table 1) and `__heap_base` conditionally when referenced, allowing embedded builtins and Liftoff `CallCodeOnStack` to dispatch directly into generated JIT code via `table.size` + `call_indirect` without bouncing through `v8_wasm_call_entry`.
+- **5-register builtin linkage**: Builtin and stub calls pass up to **5 register arguments** (`w0`, `w1`, `w2`, `w3`, `w5`) directly via `CallInterfaceDescriptor`, matching host Liftoff's register budget without spilling 4–5 argument Torque/TFS builtins to linear memory.
 
 ## Non-Null Typed `call_ref` Dispatch and Batched Code Slabs
 
@@ -70,7 +71,7 @@ Every Smi check, map check, overflow guard, write barrier, and eager deopt branc
 ## Sparkplug and Maglev Codegen
 
 - **Sparkplug (`src/baseline/wasm/`)**: Disabled by default on `V8_TARGET_ARCH_WASM` via a weak flag implication so functions tier directly from Ignition to structured Maglev/TurboFan (explicit `--sparkplug` and `--always-sparkplug` still enable Sparkplug cleanly). Emits linear single-pass Wasm bytecode with fused `PrologueFillFrame`, GC-safe `new.target`/context handoff, and `BaselineBatchCompiler` slab batching.
-- **Maglev (`src/maglev/wasm/`)**: Implements all 110 IR codegen methods across 48 node classes, compiles eligible exception-handler-free functions (including OSR loops and `CallSelf` recursion) into whole-function structured Wasm CFG with shared out-of-line eager/lazy deopt stubs, tracks condition flags in `kMaglevFlagsLocal`, fuses `Prologue`/`OSRPrologue` with Wasm `memory.fill` for 4+ tagged slots, and emits `BranchIfUnlikely` on eager deopt and slow paths.
+- **Maglev (`src/maglev/wasm/`)**: Implements all 110 IR codegen methods across 48 node classes, compiles eligible exception-handler-free functions (including OSR loops, `CallSelf` recursion, `CheckedObjectToIndex`, `ExtendPropertiesBackingStore`, `CheckedInternalizedString`, `BuiltinStringFromCharCode`, and `ConvertReceiver`) into whole-function structured Wasm CFG with shared out-of-line eager/lazy deopt stubs, skips deferred-to-end block reordering in `PrepareBlocks` when structured mode is active, guards `kPairReturnGlobalIndex` loads to multi-return builtins only, tracks condition flags in `kMaglevFlagsLocal`, fuses `Prologue`/`OSRPrologue` with Wasm `memory.fill` for 4+ tagged slots, and emits `BranchIfUnlikely` on eager deopt and slow paths.
 - **Fused SP prologues/epilogues & `kHostStackLocal` reuse**: Host Turboshaft lowers mutable imported globals (`__stack_pointer`, `v8_wasm_host_stack_used`) to multiple memory loads per access. Fusing prologue and epilogue `__stack_pointer` adjustments into single `global.set` writes and reusing `kHostStackLocal` from `BeginRestartFrameCatch` cuts entry host-stack global reads from 3 down to 1 across both TurboFan and Maglev.
 
 ## Host Stack Charging

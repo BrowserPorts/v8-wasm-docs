@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: Octane 2.0 results (12,493 in Helium), JIT verification baseline, and implemented optimizations
+description: Round 7 Octane 2.0 results (24,706 median / 24,893 peak on Ryzen 7 5800X), Helium browser results, and implemented optimizations
 icon: Gauge
 ---
 
@@ -20,7 +20,33 @@ Measured in Helium (Chromium 154 host V8 on Apple Silicon) against native arm64 
 
 - **Initial `--jitless` and uniform 31-parameter ABI**: Every bytecode dispatch and `return_call` paid a memory-to-memory `PrepareTailCall` copy loop, flat `br_table` loops blocked host Turboshaft optimizations, and mutable imported globals (`__stack_pointer`) forced repeated address reloads.
 - **Rounds 4–5a (`12,493` in Helium, `1,694` default / `2,537` `--no-sparkplug` on CLI)**: Added non-null typed `call_ref` dispatch, batched 64-function slabs (`CodeDispatch::BatchScope`), Chrome 154 `metadata.code.branch_hint` metadata, native Wasm loops in Irregexp, O(V+E) `TryAnalyzeBlockGraph` + O(1) `StructuredBranchDepth`, narrow 7-parameter Bytecode-Handler ABI, and 23 lazily-declared GP registers (`w16..w27`).
-- **Round 6 (`4,851` CLI — 2.86× over Round 4+5a default, 5.37× over pre-Round-4 baseline)**: Added whole-function **Maglev Structured CFG** (`1,434 / 2,034` = **70.5%** of Octane 2.0 Maglev compiles with **0** poisoned bailouts, including OSR hot loops), disabled Sparkplug by default via weak flag implication (`--sparkplug` / `--always-sparkplug` remain opt-in), eliminated lazy 28-local `i64` bank allocation on integer/Smi overflow checks, compacted `kWasmCmpZero`, reused `kHostStackLocal` across prologue charging and `PushHostStackAvailable()`, and fused TurboFan/Maglev prologue and epilogue `__stack_pointer` updates to single `global.set` writes.
+- **Round 6 (`4,851` CLI on loaded dev host — 2.86× over Round 4+5a default, 5.37× over pre-Round-4 baseline)**: Added whole-function **Maglev Structured CFG** (`1,434 / 2,034` = **70.5%** of Octane 2.0 Maglev compiles with **0** poisoned bailouts, including OSR hot loops), disabled Sparkplug by default via weak flag implication (`--sparkplug` / `--always-sparkplug` remain opt-in), eliminated lazy 28-local `i64` bank allocation on integer/Smi overflow checks, compacted `kWasmCmpZero`, reused `kHostStackLocal` across prologue charging and `PushHostStackAvailable()`, and fused TurboFan/Maglev prologue and epilogue `__stack_pointer` updates to single `global.set` writes.
+- **Round 7 (`24,706` median / `24,893` peak on idle Ryzen 7 5800X, `-9.9%` smaller `.wasm` binary)**: Dropped all 7 `f64` parameters from the uniform ABI (`21 → 14 i32`) with a dedicated `kFp1BuiltinTypeIndex` verified by `mksnapshot` across all 2,446 builtins, narrowed write barriers to a void 4-`i32` ABI (`kWriteBarrierTypeIndex`) with zero linear-memory `PushAll`/`PopAll` saves in Maglev, enabled embedded `CallEntryFast` / `TailCallEntryFast` (importing `v8_wasm_generated_code_table` and `__heap_base` directly into `embedded.o`), guarded `kPairReturnGlobalIndex` reads in Maglev builtin calls, skipped `SetIsolateDataSlots` on pure IEEE-754 math C calls, and expanded Maglev structured CFG with 5 additional forward-only opcodes (`CheckedObjectToIndex`, `ExtendPropertiesBackingStore`, `CheckedInternalizedString`, `BuiltinStringFromCharCode`, `ConvertReceiver`) plus inline deferred block order.
+
+### Round 7 Octane 2.0 Results (Ryzen 7 5800X, Node 24 `wasm/d8.cjs`)
+
+Measured on an idle AMD Ryzen 7 5800X Linux host (3-run median of `24,706`, `23,733`, `24,893`; 17/17 zero crashes, `0` Maglev structured poisons), compared head-to-head against the same binary with structured Maglev disabled (`V8_WASM_NO_MAGLEV_STRUCTURED=1`):
+
+| Benchmark | Round 7 (Flat Maglev) | **Round 7 (Structured Maglev, Median)** | Structured Gain |
+| --- | ---: | ---: | ---: |
+| **Overall Octane 2.0** | 21,858 | **24,706** (peak **24,893**) | **+13.0%** |
+| **NavierStokes** | 8,927 | **25,030** | **2.80×** |
+| **zlib** | 9,112 | **17,170** | **1.88×** |
+| **SplayLatency** | 49,316 | **61,164** | **+24.0%** |
+| **PdfJS** | 17,746 | **19,237** | **+8.4%** |
+| **RayTrace** | 64,083 | **63,195** | -1.4% |
+| **DeltaBlue** | 48,114 | **48,650** | **+1.1%** |
+| **Box2D** | 35,572 | **36,832** | **+3.5%** |
+| **Typescript** | 16,967 | **17,490** | **+3.1%** |
+| **Richards** | 14,213 | **14,213** | 0.0% |
+
+Release artifact footprint also dropped substantially in Round 7:
+
+| Artifact | Round 6 | **Round 7** | Delta |
+| --- | ---: | ---: | ---: |
+| `d8_web.wasm` | 38,543,065 B (36.8 MiB) | **34,737,509 B (33.1 MiB)** | **-3.81 MB (-9.9%)** |
+| `v8_wasm_api.wasm` | 37.7 MB | **34,667,880 B (33.1 MiB)** | **-3.0 MB (-8.0%)** |
+| `snapshot_blob.bin` | 364,392 B | **345,928 B** | **-18.5 KB (-5.1%)** |
 
 ### Round 6 Same-Moment CLI Octane 2.0 Comparison
 

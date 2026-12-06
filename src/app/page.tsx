@@ -18,23 +18,23 @@ const PLAYGROUND_URL =
 const V8_HIGHLIGHTS = [
   {
     label: 'Octane 2.0 (CLI)',
-    value: '4,851',
-    detail: '2.86× over Round 4+5a · 5.37× over pre-R4',
+    value: '24,706',
+    detail: 'Peak 24,893 · Ryzen 7 5800X · 17/17 pass',
   },
   {
-    label: 'NavierStokes Peak',
-    value: '10,833',
-    detail: '30.3% of native arm64 d8',
+    label: 'NavierStokes',
+    value: '25,030',
+    detail: '2.80× over flat Maglev (8,927)',
   },
   {
-    label: 'Maglev Structured CFG',
-    value: '70.5%',
-    detail: '1,434 / 2,034 compiles · 0 poisons',
+    label: 'Release Wasm Size',
+    value: '33.1 MiB',
+    detail: '-9.9% smaller vs Round 6 (36.8 MiB)',
   },
   {
     label: 'API Coverage',
     value: '13 Modules',
-    detail: 'TypeDoc generated from upstream V8 headers',
+    detail: '12/12 API tests · TypeDoc from V8 headers',
   },
 ];
 
@@ -67,7 +67,7 @@ const V8_PILLARS = [
     icon: Gauge,
     title: 'Measured Benchmarks',
     description:
-      'Full 17-suite Octane 2.0 results comparing native arm64 d8, flat vs. structured Maglev, and TurboFan structured CFG on the exact Round 6 release binary.',
+      'Full 17-suite Octane 2.0 results comparing flat vs. structured Maglev and multi-tier JIT on the exact Round 7 release binary.',
     href: '/docs/benchmarks',
     cta: 'View benchmarks',
   },
@@ -90,7 +90,7 @@ export default function HomePage() {
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="bp-chip">V8-wasm</span>
-              <span className="bp-chip bp-chip-ok">Round 6 Live</span>
+              <span className="bp-chip bp-chip-ok">Round 7 Live</span>
               <span className="bp-chip bp-chip-neutral">WebAssembly JIT</span>
             </div>
 
