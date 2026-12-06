@@ -33,7 +33,7 @@ export function baseOptions(): BaseLayoutProps {
           <span>V8-wasm</span>
         </span>
       ),
-      url: '/docs',
+      url: '/',
     },
     links: [
       {
