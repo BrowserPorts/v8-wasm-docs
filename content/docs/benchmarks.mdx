@@ -1,29 +1,45 @@
 ---
 title: Benchmarks
-description: Round 7 Octane 2.0 results (24,706 median / 24,893 peak on Ryzen 7 5800X), Helium browser results, and implemented optimizations
+description: Round 8 Octane 2.0 results (42,230 in-browser concurrent JIT in Chrome 159 / 40,641 median CLI on Apple Silicon, 98.3% structured Maglev, 24,706 on Ryzen 7 5800X)
 icon: Gauge
 ---
 
-V8-wasm runs V8's full multi-tier JIT pipeline inside standard Chromium browsers (host V8 15.4) without custom browser flags. The numbers and engineering notes below reflect what is implemented and verified today.
+V8-wasm runs V8's full multi-tier JIT pipeline — including **concurrent background Web Worker recompilation** (`PROXY_TO_PTHREAD=1`) — inside standard Chromium browsers without custom browser flags. The numbers and engineering notes below reflect what is implemented and verified today.
 
-## Octane 2.0 Results
+## Round 8 Octane 2.0 Results (Browser & CLI)
 
-Measured in Helium (Chromium 154 host V8 on Apple Silicon) against native arm64 `d8`:
+### In-Browser Concurrent JIT (Chrome 159 on Apple Silicon)
 
-| Metric | Result | Notes |
-| --- | --- | --- |
-| **Overall Octane 2.0 Score** | **12,493** | Measured in Helium with full multi-tier JIT enabled |
-| **Share of Native arm64 `d8`** | **23.7%** | Running V8's entire JIT pipeline compiled to WebAssembly inside a browser tab |
-| **Peak Sub-Benchmark Ratio** | **61.6% (`Crypto`)** | Tight integer arithmetic kernels running through TurboFan/Turboshaft |
+Measured in Chrome 159 (`d8_web.wasm`, 17/17 pass, `0` Maglev structured poisons) comparing Round 8 concurrent JIT (`PROXY_TO_PTHREAD=1` + `EXIT_RUNTIME=1`, `--thread-pool-size=2`) against Round 7 (`--no-concurrent-recompilation`) and native Host Chrome 159 V8 in the same browser:
+
+| Benchmark | Round 7 (`d8_web`, sync) | **Round 8 (`d8_web`, concurrent)** | R8 vs R7 | Native Chrome 159 V8 | R8 Share of Native |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Overall Octane 2.0** | 37,341 | **42,230** | **+13.1%** | 111,060 | **38.0% (2.63×)** |
+| **Box2D** | 31,447 | **66,082** | **+110.1% (2.10×)** | 237,176 | 27.9% |
+| **SplayLatency** | 46,942 | **85,078** | **+81.2% (1.81×)** | 49,078 | **173.4% (1.73× faster)** |
+| **Gameboy** | 27,778 | **49,650** | **+78.7% (1.79×)** | 227,798 | 21.8% |
+| **Typescript** | 19,923 | **27,809** | **+39.6%** | 113,844 | 24.4% |
+| **PdfJS** | 31,200 | **38,904** | **+24.7%** | 172,275 | 22.6% |
+| **MandreelLatency** | 47,935 | **59,348** | **+23.8%** | 216,748 | 27.4% |
+| **Mandreel** | 31,981 | **36,663** | **+14.6%** | 116,024 | 31.6% |
+| **zlib** | 23,307 | **25,597** | **+9.8%** | 82,902 | 30.9% |
+| **NavierStokes** | 57,670 | **55,650** | -3.5% | 66,565 | **83.6% (1.20×)** |
+| **Crypto** | 61,265 | **59,207** | -3.4% | 102,405 | **57.8% (1.73×)** |
+| **CodeLoad** | 68,759 | **62,759** | -8.7% | 138,277 | **45.4% (2.20×)** |
+| **DeltaBlue** | 90,496 | **78,297** | -13.5% | 178,671 | **43.8% (2.28×)** |
+| **RayTrace** | 91,907 | **89,243** | -2.9% | 213,931 | **41.7% (2.40×)** |
+
+On Node 24 CLI (`wasm/d8.cjs`, Apple Silicon, 3-run median of `40,641`, `42,786`, `40,148`): **40,641 median / 42,786 peak** vs native Node 24's **103,638** (**39.2% median / 41.3% peak** = **2.55× / 2.42×** slower; `NavierStokes` **79.9%**, `CodeLoad` **65.2%**, `RayTrace` **49.2%**, `Splay` **103%**, `SplayLatency` **184%–347%** of native).
 
 ### Observed Progression
 
 - **Initial `--jitless` and uniform 31-parameter ABI**: Every bytecode dispatch and `return_call` paid a memory-to-memory `PrepareTailCall` copy loop, flat `br_table` loops blocked host Turboshaft optimizations, and mutable imported globals (`__stack_pointer`) forced repeated address reloads.
 - **Rounds 4–5a (`12,493` in Helium, `1,694` default / `2,537` `--no-sparkplug` on CLI)**: Added non-null typed `call_ref` dispatch, batched 64-function slabs (`CodeDispatch::BatchScope`), Chrome 154 `metadata.code.branch_hint` metadata, native Wasm loops in Irregexp, O(V+E) `TryAnalyzeBlockGraph` + O(1) `StructuredBranchDepth`, narrow 7-parameter Bytecode-Handler ABI, and 23 lazily-declared GP registers (`w16..w27`).
 - **Round 6 (`4,851` CLI on loaded dev host — 2.86× over Round 4+5a default, 5.37× over pre-Round-4 baseline)**: Added whole-function **Maglev Structured CFG** (`1,434 / 2,034` = **70.5%** of Octane 2.0 Maglev compiles with **0** poisoned bailouts, including OSR hot loops), disabled Sparkplug by default via weak flag implication (`--sparkplug` / `--always-sparkplug` remain opt-in), eliminated lazy 28-local `i64` bank allocation on integer/Smi overflow checks, compacted `kWasmCmpZero`, reused `kHostStackLocal` across prologue charging and `PushHostStackAvailable()`, and fused TurboFan/Maglev prologue and epilogue `__stack_pointer` updates to single `global.set` writes.
-- **Round 7 (`24,706` median / `24,893` peak on idle Ryzen 7 5800X, `-9.9%` smaller `.wasm` binary)**: Dropped all 7 `f64` parameters from the uniform ABI (`21 → 14 i32`) with a dedicated `kFp1BuiltinTypeIndex` verified by `mksnapshot` across all 2,446 builtins, narrowed write barriers to a void 4-`i32` ABI (`kWriteBarrierTypeIndex`) with zero linear-memory `PushAll`/`PopAll` saves in Maglev, enabled embedded `CallEntryFast` / `TailCallEntryFast` (importing `v8_wasm_generated_code_table` and `__heap_base` directly into `embedded.o`), guarded `kPairReturnGlobalIndex` reads in Maglev builtin calls, skipped `SetIsolateDataSlots` on pure IEEE-754 math C calls, and expanded Maglev structured CFG with 5 additional forward-only opcodes (`CheckedObjectToIndex`, `ExtendPropertiesBackingStore`, `CheckedInternalizedString`, `BuiltinStringFromCharCode`, `ConvertReceiver`) plus inline deferred block order.
+- **Round 7 (`24,706` median / `24,893` peak on idle Ryzen 7 5800X, `-9.9%` smaller `.wasm` binary)**: Dropped all 7 `f64` parameters from the uniform ABI (`21 → 14 i32`) with a dedicated `kFp1BuiltinTypeIndex` verified by `mksnapshot` across all 2,446 builtins, narrowed write barriers to a void 4-`i32` ABI (`kWriteBarrierTypeIndex`) with zero linear-memory `PushAll`/`PopAll` saves in Maglev, enabled embedded `CallEntryFast` / `TailCallEntryFast` (importing `v8_wasm_generated_code_table` and `__heap_base` directly into `embedded.o`), guarded `kPairReturnGlobalIndex` reads in Maglev builtin calls, skipped `SetIsolateDataSlots` on pure IEEE-754 math C calls, and expanded Maglev structured CFG with 5 additional forward-only opcodes plus inline deferred block order.
+- **Round 8 (`42,230` in-browser concurrent JIT in Chrome 159 — `38.0%` of native Chrome V8; `40,641` median / `42,786` peak CLI on Apple Silicon — `39.2%` of native Node 24; `98.3%` structured Maglev)**: Restored true **concurrent background Web Worker JIT** in browser builds (`-sPROXY_TO_PTHREAD=1 -sEXIT_RUNTIME=1`), lifted **Maglev Structured CFG coverage from `64.9%` → `98.3%`** (`1,868 / 1,901` Octane compiles, **`99.15%` of all non-EH functions**, `poisoned=0`) by converting 14 additional opcodes (`TransitionElementsKind{OrCheckMap}`, `BuiltinStringPrototypeCharCodeOrCodePointAt`, `StringAt`, `HasInPrototypeChain`, `CheckMapsWithMigrationAndDeopt`, `StoreContextSlotWithWriteBarrier`, `ConsStringMap`, `LoadContextSlot`, `MigrateMapIfNeeded`, `ToObject`, `ToString`, `UnwrapStringWrapper`, `HoleyFloat64ToTagged`), switched non-embedded JIT index relocations to compact LEB128 (`emit_relocatable_u32v`), eliminated the `.slice()` copy on `WebAssembly.Module` install (zero-copy SharedArrayBuffer view with cached `TypeError` fallback), batched Maglev `Push`/`PushReverse` and `PushAll`/`PopAll`/`SpillNonParamRegistersForDeopt` SP updates, fused `PushCodeIsMarkedForDeoptimization()` and `PushScaledAddress()` on the operand stack, switched constant-RHS `i32`/Smi overflow checks to pure-`i32` without `i64` widens, eliminated `kI64Bank` activation on 64-bit stack-slot copies/swaps, folded `select(1,0,cmp)` and immediate int32 selects, routed `InvokeFunctionCode` through `CallEntryFast`/`TailCallEntryFast`, inlined Irregexp `CheckPreemption`/`CheckStackLimit` slow paths with live operand-stack limit loads, and read `ReleaseHostFrame` directly from `kHostStackLocal`.
 
-### Round 7 Octane 2.0 Results (Ryzen 7 5800X, Node 24 `wasm/d8.cjs`)
+### Round 7 Octane 2.0 Reference (Ryzen 7 5800X, Node 24 `wasm/d8.cjs`)
 
 Measured on an idle AMD Ryzen 7 5800X Linux host (3-run median of `24,706`, `23,733`, `24,893`; 17/17 zero crashes, `0` Maglev structured poisons), compared head-to-head against the same binary with structured Maglev disabled (`V8_WASM_NO_MAGLEV_STRUCTURED=1`):
 
@@ -40,13 +56,13 @@ Measured on an idle AMD Ryzen 7 5800X Linux host (3-run median of `24,706`, `23,
 | **Typescript** | 16,967 | **17,490** | **+3.1%** |
 | **Richards** | 14,213 | **14,213** | 0.0% |
 
-Release artifact footprint also dropped substantially in Round 7:
+Release artifact footprint:
 
-| Artifact | Round 6 | **Round 7** | Delta |
-| --- | ---: | ---: | ---: |
-| `d8_web.wasm` | 38,543,065 B (36.8 MiB) | **34,737,509 B (33.1 MiB)** | **-3.81 MB (-9.9%)** |
-| `v8_wasm_api.wasm` | 37.7 MB | **34,667,880 B (33.1 MiB)** | **-3.0 MB (-8.0%)** |
-| `snapshot_blob.bin` | 364,392 B | **345,928 B** | **-18.5 KB (-5.1%)** |
+| Artifact | Round 6 | Round 7 | **Round 8** | Delta vs R6 |
+| --- | ---: | ---: | ---: | ---: |
+| `d8_web.wasm` | 38,543,065 B (36.8 MiB) | 34,737,509 B (33.1 MiB) | **34,716,653 B (33.1 MiB)** | **-3.83 MB (-9.9%)** |
+| `v8_wasm_api.wasm` | 37.7 MB | 34,667,880 B (33.1 MiB) | **34,645,477 B (33.0 MiB)** | **-3.1 MB (-8.1%)** |
+| `snapshot_blob.bin` | 364,392 B | 345,928 B | **345,928 B** | **-18.5 KB (-5.1%)** |
 
 ### Round 6 Same-Moment CLI Octane 2.0 Comparison
 

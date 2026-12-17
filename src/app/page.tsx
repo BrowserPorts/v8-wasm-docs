@@ -17,14 +17,14 @@ const PLAYGROUND_URL =
 
 const V8_HIGHLIGHTS = [
   {
-    label: 'Octane 2.0 (CLI)',
-    value: '24,706',
-    detail: 'Peak 24,893 · Ryzen 7 5800X · 17/17 pass',
+    label: 'Octane 2.0 (Browser)',
+    value: '42,230',
+    detail: '38.0% of native Chrome 159 V8 · concurrent JIT',
   },
   {
-    label: 'NavierStokes',
-    value: '25,030',
-    detail: '2.80× over flat Maglev (8,927)',
+    label: 'Structured Maglev',
+    value: '98.3%',
+    detail: '1,868 / 1,901 Octane compiles · 0 poisons',
   },
   {
     label: 'Release Wasm Size',
@@ -67,7 +67,7 @@ const V8_PILLARS = [
     icon: Gauge,
     title: 'Measured Benchmarks',
     description:
-      'Full 17-suite Octane 2.0 results comparing flat vs. structured Maglev and multi-tier JIT on the exact Round 7 release binary.',
+      'Full 17-suite Octane 2.0 results comparing concurrent in-browser JIT, structured Maglev, and native Chrome V8 on the Round 8 release binary.',
     href: '/docs/benchmarks',
     cta: 'View benchmarks',
   },
@@ -90,7 +90,7 @@ export default function HomePage() {
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="bp-chip">V8-wasm</span>
-              <span className="bp-chip bp-chip-ok">Round 7 Live</span>
+              <span className="bp-chip bp-chip-ok">Round 8 Live</span>
               <span className="bp-chip bp-chip-neutral">WebAssembly JIT</span>
             </div>
 
