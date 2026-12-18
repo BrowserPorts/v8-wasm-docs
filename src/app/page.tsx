@@ -17,19 +17,19 @@ const PLAYGROUND_URL =
 
 const V8_HIGHLIGHTS = [
   {
-    label: 'Octane 2.0 (Browser)',
-    value: '42,230',
-    detail: '38.0% of native Chrome 159 V8 · concurrent JIT',
+    label: 'Octane 2.0 (Round 9)',
+    value: '+10.2% vs R8',
+    detail: '3.17× vs native Chrome 159 · 2.88× peak CLI',
   },
   {
     label: 'Structured Maglev',
-    value: '98.3%',
-    detail: '1,868 / 1,901 Octane compiles · 0 poisons',
+    value: '100.0%',
+    detail: '2,048 / 2,048 Octane compiles + EH · 0 poisons',
   },
   {
     label: 'Release Wasm Size',
     value: '33.1 MiB',
-    detail: '-9.9% smaller vs Round 6 (36.8 MiB)',
+    detail: '-10.0% smaller vs Round 6 (34.71 MB)',
   },
   {
     label: 'API Coverage',
@@ -67,7 +67,7 @@ const V8_PILLARS = [
     icon: Gauge,
     title: 'Measured Benchmarks',
     description:
-      'Full 17-suite Octane 2.0 results comparing concurrent in-browser JIT, structured Maglev, and native Chrome V8 on the Round 8 release binary.',
+      'Full 17-suite Octane 2.0 results comparing concurrent in-browser JIT, 100% structured Maglev, 8-param JS ABI, and native Chrome V8 on the Round 9 release binary.',
     href: '/docs/benchmarks',
     cta: 'View benchmarks',
   },
@@ -90,7 +90,7 @@ export default function HomePage() {
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="bp-chip">V8-wasm</span>
-              <span className="bp-chip bp-chip-ok">Round 8 Live</span>
+              <span className="bp-chip bp-chip-ok">Round 9 Live</span>
               <span className="bp-chip bp-chip-neutral">WebAssembly JIT</span>
             </div>
 
